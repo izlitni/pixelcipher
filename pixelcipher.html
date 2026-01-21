@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PixelCipher | Instant</title>
+    <style>
+        :root {
+            --bg: #09090b;
+            --surface: #18181b;
+            --border: #27272a;
+            --text-main: #e4e4e7;
+            --text-muted: #a1a1aa;
+            --primary: #f4f4f5;
+            --primary-inv: #09090b;
+            --radius: 8px;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        [data-theme="light"] {
+            --bg: #ffffff;
+            --surface: #f4f4f5;
+            --border: #e4e4e7;
+            --text-main: #18181b;
+            --text-muted: #71717a;
+            --primary: #18181b;
+            --primary-inv: #ffffff;
+        }
+
+        * { box-sizing: border-box; }
+        body { background: var(--bg); color: var(--text-main); font-family: system-ui, sans-serif; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+
+        main { width: 100%; max-width: 650px; display: flex; flex-direction: column; gap: 1.5rem; }
+
+        header { display: flex; justify-content: space-between; align-items: center; }
+        h1 { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.5px; }
+        
+        button.icon-btn { background: none; border: 1px solid var(--border); color: var(--text-main); width: 32px; height: 32px; border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        button.icon-btn:hover { background: var(--surface); }
+
+        .tabs { display: flex; background: var(--surface); padding: 4px; border-radius: var(--radius); }
+        .tab-btn { flex: 1; background: none; border: none; padding: 8px; border-radius: 6px; color: var(--text-muted); cursor: pointer; font-weight: 500; transition: 0.2s; }
+        .tab-btn.active { background: var(--bg); color: var(--text-main); box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+        .card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; }
+        
+        label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem; letter-spacing: 0.5px; }
+
+        textarea { width: 100%; min-height: 120px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; color: var(--text-main); font-family: var(--font-mono); font-size: 0.85rem; resize: vertical; outline: none; }
+        textarea:focus { border-color: var(--text-muted); }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; }
+        
+        select { background: var(--surface); border: 1px solid var(--border); color: var(--text-main); padding: 0.5rem; border-radius: var(--radius); font-size: 0.85rem; cursor: pointer; min-width: 120px; }
+
+        button.primary { background: var(--primary); color: var(--primary-inv); border: none; padding: 0.6rem 1.2rem; border-radius: var(--radius); font-weight: 600; cursor: pointer; }
+        button.primary:hover { opacity: 0.9; }
+
+        /* Preview Area */
+        .preview-box {
+            background: var(--surface);
+            border: 1px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            /* Hidden by default until content exists */
+            display: none; 
+        }
+        .preview-box.visible { display: flex; }
+
+        .canvas-wrap {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            padding: 10px;
+            border-radius: 4px;
+            display: flex; 
+            justify-content: center;
+            width: 100%;
+            overflow: hidden; /* prevents massive canvas from breaking layout */
+        }
+
+        canvas {
+            image-rendering: pixelated; 
+            display: block;
+            /* This ensures the canvas fits visually even if it's 5000px wide */
+            max-width: 100%; 
+            height: auto; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .info { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); text-align: center; }
+    </style>
+</head>
+<body>
+
+    <main>
+        <header>
+            <h1>PixelCipher</h1>
+            <button class="icon-btn" onclick="toggleTheme()" title="Toggle Theme">◐</button>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" id="btnVault" onclick="setMode('vault')">Vault (Reversible)</button>
+            <button class="tab-btn" id="btnHash" onclick="setMode('hash')">Hash (Irreversible)</button>
+        </div>
+
+        <!-- INPUT SECTION -->
+        <div class="card">
+            <label id="lblInput">Input Text</label>
+            <textarea id="inputText" placeholder="Type here to generate instantly..." spellcheck="false" oninput="generate()"></textarea>
+            
+            <div class="controls">
+                <div>
+                    <label style="display:inline; margin-right:5px;">Resolution:</label>
+                    <select id="scaleSelect" onchange="generate()">
+                        <option value="1">1x (Raw)</option>
+                        <option value="4">4x</option>
+                        <option value="8" selected>8x</option>
+                        <option value="16">16x</option>
+                        <option value="32">32x</option>
+                        <option value="64">64x</option>
+                        <option value="128">128x (Ultra)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- PREVIEW SECTION -->
+        <div class="preview-box" id="previewArea">
+            <div class="canvas-wrap">
+                <canvas id="canvasMain"></canvas>
+            </div>
+            <div class="info" id="stats"></div>
+            <button class="primary" style="width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text-main);" onclick="downloadPNG()">
+                Download PNG
+            </button>
+        </div>
+
+        <!-- DECODER SECTION -->
+        <div class="card" style="margin-top:1rem;">
+            <label>Decode / Verify</label>
+            <input type="file" id="fileInput" accept="image/png" style="margin-bottom:1rem; font-size:0.9rem; color:var(--text-muted);">
+            <textarea id="outputText" placeholder="Result will appear here..." readonly style="min-height:80px;"></textarea>
+        </div>
+    </main>
+
+    <script>
+        // --- THEME ---
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        }
+
+        // --- STATE ---
+        let currentMode = 'vault';
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btnVault').className = mode === 'vault' ? 'tab-btn active' : 'tab-btn';
+            document.getElementById('btnHash').className = mode === 'hash' ? 'tab-btn active' : 'tab-btn';
+            document.getElementById('lblInput').innerText = mode === 'hash' ? "Text to Hash" : "Input Text";
+            generate(); // Re-trigger on mode switch
+        }
+
+        // --- CORE LOGIC ---
+        async function generate() {
+            const text = document.getElementById('inputText').value;
+            const previewArea = document.getElementById('previewArea');
+            const stats = document.getElementById('stats');
+            const canvas = document.getElementById('canvasMain');
+
+            // Hide if empty
+            if(!text) {
+                previewArea.classList.remove('visible');
+                return;
+            }
+
+            // Show preview box
+            previewArea.classList.add('visible');
+
+            // 1. Prepare Payload
+            let payload = text;
+            if (currentMode === 'hash') {
+                payload = await sha256(text);
+                stats.innerText = `SHA-256 Hash (${payload.length} chars)`;
+            } else {
+                const bytes = new TextEncoder().encode(text).length;
+                stats.innerText = `Raw Text (${bytes} bytes)`;
+            }
+
+            // 2. Generate Raw Data (1:1)
+            // This function returns { data: Uint8ClampedArray, side: Number }
+            const raw = createRawData(payload);
+
+            // 3. Get Scale
+            const scale = parseInt(document.getElementById('scaleSelect').value);
+            
+            // 4. Draw Scaled Image
+            // We draw directly to the main canvas at full resolution
+            canvas.width = raw.side * scale;
+            canvas.height = raw.side * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false; // Keep it blocky/pixelated
+
+            // Create a temp canvas for the 1:1 raw data
+            const tempCvs = document.createElement('canvas');
+            tempCvs.width = raw.side;
+            tempCvs.height = raw.side;
+            const tempCtx = tempCvs.getContext('2d');
+            const imgData = tempCtx.createImageData(raw.side, raw.side);
+            imgData.data.set(raw.data);
+            tempCtx.putImageData(imgData, 0, 0);
+
+            // Draw temp canvas onto main canvas stretched
+            ctx.drawImage(tempCvs, 0, 0, canvas.width, canvas.height);
+        }
+
+        function createRawData(text) {
+            const encoder = new TextEncoder();
+            const rawBytes = encoder.encode(text);
+
+            // Header: 4 bytes = Length of data
+            const lenBuf = new ArrayBuffer(4);
+            new DataView(lenBuf).setUint32(0, rawBytes.length, false);
+            
+            // Combine Header + Data
+            const data = new Uint8Array(4 + rawBytes.length);
+            data.set(new Uint8Array(lenBuf));
+            data.set(rawBytes, 4);
+
+            // Calculate Square Size
+            const pixels = Math.ceil(data.length / 3);
+            const side = Math.ceil(Math.sqrt(pixels));
+
+            // Fill RGBA buffer
+            // We need a buffer of side*side*4
+            const fullBuffer = new Uint8ClampedArray(side * side * 4);
+            let ptr = 0;
+            
+            for(let i=0; i < fullBuffer.length; i+=4) {
+                fullBuffer[i]   = (ptr < data.length) ? data[ptr++] : 0; // R
+                fullBuffer[i+1] = (ptr < data.length) ? data[ptr++] : 0; // G
+                fullBuffer[i+2] = (ptr < data.length) ? data[ptr++] : 0; // B
+                fullBuffer[i+3] = 255; // Alpha
+            }
+
+            return { data: fullBuffer, side: side };
+        }
+
+        function downloadPNG() {
+            const canvas = document.getElementById('canvasMain');
+            const link = document.createElement('a');
+            link.download = currentMode === 'hash' ? 'pixel_hash.png' : 'pixel_vault.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        async function sha256(str) {
+            const buf = new TextEncoder().encode(str);
+            const hash = await crypto.subtle.digest('SHA-256', buf);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
+        }
+
+        // --- DECODER (Auto-Scale Logic) ---
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            if(!e.target.files.length) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => decodeSmart(img);
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        });
+
+        function decodeSmart(img) {
+            const cvs = document.createElement('canvas');
+            cvs.width = img.width;
+            cvs.height = img.height;
+            const ctx = cvs.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            
+            const imgData = ctx.getImageData(0,0, img.width, img.height);
+            const data = imgData.data; 
+
+            // Scan for valid scale (1x to 128x)
+            let foundText = "Error: Could not decode. File corrupted or invalid format.";
+            
+            for(let scale = 1; scale <= 128; scale++) {
+                if(img.width % scale !== 0 || img.height % scale !== 0) continue;
+
+                // Function to read a "logical pixel" at a specific scale
+                const getByte = (idx) => {
+                    const logicW = img.width / scale;
+                    const pixelIdx = Math.floor(idx / 3);
+                    const channel = idx % 3;
+                    
+                    const pX = pixelIdx % logicW;
+                    const pY = Math.floor(pixelIdx / logicW);
+                    
+                    // Sample center of block for robustness
+                    const centerX = Math.floor(pX * scale + scale/2);
+                    const centerY = Math.floor(pY * scale + scale/2);
+
+                    const realIdx = (centerY * img.width + centerX) * 4;
+                    return data[realIdx + channel];
+                };
+
+                // Read Length Header
+                const b0 = getByte(0), b1 = getByte(1), b2 = getByte(2), b3 = getByte(3);
+                const view = new DataView(new Uint8Array([b0, b1, b2, b3]).buffer);
+                const length = view.getUint32(0, false);
+                
+                // Capacity Check
+                const totalCap = (img.width / scale) * (img.height / scale) * 3;
+                
+                if(length > 0 && (length + 4) <= totalCap) {
+                    try {
+                        const resultBytes = new Uint8Array(length);
+                        for(let i=0; i<length; i++) resultBytes[i] = getByte(4 + i);
+                        foundText = new TextDecoder().decode(resultBytes);
+                        break; 
+                    } catch(e) {}
+                }
+            }
+            
+            document.getElementById('outputText').value = foundText;
+        }
+    </script>
+</body>
+</html>
